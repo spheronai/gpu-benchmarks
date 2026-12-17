@@ -31,7 +31,7 @@ Each finding names its rows (`row_id` in [data/catalog.csv](data/catalog.csv)) s
 | Qwen3.8-27B-FP8 | 1x RTX PRO 6000 | 1,050 | 366 ms | 164 |
 | Qwen3.8-27B-FP8 | 1x RTX 6000 Ada | 528 | 1,532 ms | 169 |
 
-The prompt repeats in this workload, so prefix caching can lift these numbers above what unique traffic would see (measured at +12% to +14% output tok/s and ~3.7x faster median TTFT at concurrency 32 for short prompts on RTX 4090 + Llama-3.1-8B-Instruct, and +54% to +57% on ~950-token prompts due to KV-cache sharing avoiding preemptions; see [issue #5](https://github.com/spheronai/gpu-benchmarks/issues/5) and [METHODOLOGY.md](docs/METHODOLOGY.md)). Use them to compare GPUs and engines with each other. The engine version is the Dedicated Endpoints default on that day (`managed default`); the exact version was not recorded for these runs.
+The prompt repeats in this workload, so prefix caching can lift these numbers above what unique traffic would see (at concurrency 32 on 1x RTX 4090 + Llama-3.1-8B-Instruct, +12% to +14% output tok/s and ~3.7x to 4.6x faster median TTFT on short prompts, and +54% to +71% on ~950-token prompts where KV-cache sharing avoids preemptions; see [issue #5](https://github.com/spheronai/gpu-benchmarks/issues/5) and [PREFIX-CACHE-VERIFICATION.md](docs/PREFIX-CACHE-VERIFICATION.md)). Use them to compare GPUs and engines with each other. The engine version is the Dedicated Endpoints default on that day (`managed default`); the exact version was not recorded for these runs.
 
 These are the clearest results, not the only ones. [docs/RESULTS.md](docs/RESULTS.md) has 106 charts with full numeric tables, grouped by study, and [docs/MODELS.md](docs/MODELS.md) lists all 18 models.
 
@@ -79,6 +79,7 @@ docs/RESULTS.md      106 charts grouped by study, each with a numeric table
 docs/MODELS.md       every model with its rows, GPUs and dates
 docs/DATA.md         schema for every file and column
 docs/METHODOLOGY.md  how each area measured, metric definitions, limits
+docs/PREFIX-CACHE-VERIFICATION.md  live 1x RTX 4090 prefix-cache, KV-preemption and Qwen2.5-7B runs
 docs/PROVENANCE.md   source hash, what was excluded and why
 assets/charts/       SVG charts (readable titles and descriptions)
 benchmark.py         client for new measurements
