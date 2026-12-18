@@ -31,7 +31,7 @@ Each finding names its rows (`row_id` in [data/catalog.csv](data/catalog.csv)) s
 | Qwen3.8-27B-FP8 | 1x RTX PRO 6000 | 1,050 | 366 ms | 164 |
 | Qwen3.8-27B-FP8 | 1x RTX 6000 Ada | 528 | 1,532 ms | 169 |
 
-The prompt repeats in this workload, so prefix caching can lift these numbers above what unique traffic would see. Use them to compare GPUs and engines with each other. The engine version is the Dedicated Endpoints default on that day (`managed default`); the exact version was not recorded for these runs.
+The prompt repeats in this workload, so prefix caching can lift these numbers above what unique traffic would see (at concurrency 32 on 1x RTX 4090 + Llama-3.1-8B-Instruct, +12% to +14% output tok/s and ~3.7x to 4.6x faster median TTFT on short prompts, and +54% to +71% on ~950-token prompts where KV-cache sharing avoids preemptions; see [issue #5](https://github.com/spheronai/gpu-benchmarks/issues/5) and [PREFIX-CACHE-VERIFICATION.md](docs/PREFIX-CACHE-VERIFICATION.md)). Use them to compare GPUs and engines with each other. The engine version is the Dedicated Endpoints default on that day (`managed default`); the exact version was not recorded for these runs.
 
 These are the clearest results, not the only ones. [docs/RESULTS.md](docs/RESULTS.md) has 106 charts with full numeric tables, grouped by study, and [docs/MODELS.md](docs/MODELS.md) lists all 18 models.
 
@@ -79,6 +79,7 @@ docs/RESULTS.md      106 charts grouped by study, each with a numeric table
 docs/MODELS.md       every model with its rows, GPUs and dates
 docs/DATA.md         schema for every file and column
 docs/METHODOLOGY.md  how each area measured, metric definitions, limits
+docs/PREFIX-CACHE-VERIFICATION.md  live 1x RTX 4090 prefix-cache, KV-preemption and Qwen2.5-7B runs
 docs/PROVENANCE.md   source hash, what was excluded and why
 assets/charts/       SVG charts (readable titles and descriptions)
 benchmark.py         client for new measurements
@@ -119,9 +120,22 @@ python3 benchmark.py --url https://your-endpoint.example/v1/chat/completions \
   --timeout 120 --output run-2026-11-23.json
 ```
 
-The URL is the full chat completions path. HTTPS is required except on localhost, and redirects are refused. `--requests` must be at least the largest concurrency. `--input-words` is a word count, not tokens, so check `prompt_tokens` in the output. The client writes token rates only from the API's own usage numbers, never overwrites an existing file, and never stores the URL, key, prompts or responses. It exits with code 1 if any request failed. The output format (`spheron-sse-run-v1`) is in [docs/DATA.md](docs/DATA.md#benchmarkpy-output-spheron-sse-run-v1).
+The URL is the full chat completions path. HTTPS is required except on localhost, and redirects are refused. `--requests` must be at least the largest concurrency. `--input-words` is a word count, not tokens, so check `prompt_tokens` in the output. The client writes token rates only from the API's own usage numbers, never overwrites an existing file, and never stores the URL, metrics URL, key, prompts or responses. It exits with code 1 if any request failed. The output format (`spheron-sse-run-v1`) is in [docs/DATA.md](docs/DATA.md#benchmarkpy-output-spheron-sse-run-v1).
 
-This client uses unique prompts and a fixed request count per level. That is close to, but not the same as, the methods behind the recorded rows (see [METHODOLOGY.md](docs/METHODOLOGY.md)), so expect your numbers to match the shape of the charts, not every value.
+For self-hosted vLLM or SGLang endpoints, you can also enable server-side Prometheus `/metrics` verification (prefix-cache hit rate, preemptions, 1 Hz KV-cache utilization and client-vs-server token reconciliation), shared-prefix or repeated prompt modes (`--prompt-mode shared-prefix`), `--ignore-eos`, and at-load GPU cost reporting (`--gpu-hourly-rate`):
+
+```sh
+python3 benchmark.py --url http://127.0.0.1:8000/v1/chat/completions \
+  --metrics-url http://127.0.0.1:8000/metrics \
+  --model your-served-model --concurrency 1,4,8,16,32 --requests 64 \
+  --warmup-requests 4 --input-words 160 --max-tokens 256 \
+  --prompt-mode unique --ignore-eos --gpu-hourly-rate 1.99 \
+  --output run-self-hosted.json
+```
+
+This client uses unique prompts by default and a fixed request count per level. That is close to, but not the same as, the methods behind the recorded rows (see [METHODOLOGY.md](docs/METHODOLOGY.md)), so expect your numbers to match the shape of the charts, not every value.
+
+**Acknowledgments.** Thank you to [@qaisermehdi3-coder](https://github.com/qaisermehdi3-coder) ([qvunex](https://github.com/qaisermehdi3-coder/qvunex)) for empirically measuring the repeated-prompt prefix-cache and KV-cache preemption lift in [issue #5](https://github.com/spheronai/gpu-benchmarks/issues/5), and for inspiring the server-side `/metrics` reconciliation, KV-cache polling, shared-prefix prompt mode and at-load GPU cost reporting added to `benchmark.py`.
 
 **Run the tests.** Offline, no network or GPU needed:
 
