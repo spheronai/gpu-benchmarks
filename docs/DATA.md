@@ -82,9 +82,13 @@ New runs from [benchmark.py](../benchmark.py) are written as one JSON file per r
 | Key | Meaning |
 |---|---|
 | `schema`, `created_utc`, `model` | Schema id, UTC start time, model name sent to the endpoint. |
-| `method`, `runtime`, `temperature`, `prompt_policy` | Always fixed-count closed loop, Python stdlib, temperature 0, unique prompts. |
+| `method`, `runtime`, `temperature`, `ignore_eos` | Fixed-count closed loop, Python stdlib, temperature 0, whether `ignore_eos` was sent. |
+| `prompt_mode`, `shared_prefix_words`, `prompt_policy` | Prompt policy (`unique`, `shared-prefix` or `repeated`), shared prefix word count when applicable and human-readable policy description. |
 | `input_words`, `max_tokens`, `requests_per_level`, `warmup_requests_per_level`, `socket_timeout_s` | Run settings from the command line. |
-| `endpoint_recorded` | Always `false`: the endpoint URL is never written. |
-| `levels[]` | One entry per concurrency level: `concurrency`, `attempted_requests`, `successful_requests`, `errors`, `warmup_errors`, `wall_s`, `prompt_tokens`, `completion_tokens`, `usage_prompt_requests`, `usage_completion_requests`, `output_tok_s`, `total_tok_s`, `req_s`, `ttft_samples`, `ttft_p50_ms`, `ttft_p95_ms`, `tpot_estimate_p50_ms`, and `samples[]` with per-request `ok`, `error`, `ttft_ms`, `elapsed_s`, `prompt_tokens`, `completion_tokens`, `tpot_estimate_ms`, `content_chunks`. |
+| `endpoint_recorded`, `metrics_endpoint_recorded` | Always `false`: neither the inference URL nor the optional metrics URL is ever written. |
+| `gpu_hourly_rate_usd` | Optional hourly GPU rate passed via `--gpu-hourly-rate`, or `null`. |
+| `levels[]` | One entry per concurrency level: `concurrency`, `attempted_requests`, `successful_requests`, `errors`, `warmup_errors`, `wall_s`, `prompt_tokens`, `completion_tokens`, `usage_prompt_requests`, `usage_completion_requests`, `output_tok_s`, `total_tok_s`, `req_s`, `ttft_samples`, `ttft_p50_ms`, `ttft_p95_ms`, `tpot_estimate_p50_ms`, optional `server_metrics`, optional `cost`, and `samples[]` with per-request `ok`, `error`, `ttft_ms`, `elapsed_s`, `prompt_tokens`, `completion_tokens`, `tpot_estimate_ms`, `content_chunks`. |
+| `levels[].server_metrics` | Present when `--metrics-url` is given (else `null`): `engine` (`vLLM`, `SGLang` or `null`), `snapshot_error`, `poll_errors`, `counter_reset`, `server_requests`, `server_prompt_tokens`, `server_completion_tokens`, `reconcile_gap_requests`, `reconcile_gap_prompt_tokens`, `reconcile_gap_completion_tokens`, `reconciled_exact`, `prefix_cache_queries`, `prefix_cache_hits`, `prefix_cache_hit_pct`, `prompt_tokens_cached`, `preemptions`, `server_ttft_mean_ms`, `kv_cache_samples`, `kv_cache_peak_pct`, `kv_cache_p95_pct`, `kv_cache_p50_pct`, `kv_cache_mean_pct`, `kv_cache_pct_at_or_above_90`. Missing or reset counters are `null`. |
+| `levels[].cost` | Present when `--gpu-hourly-rate` is given (else `null`): `gpu_hourly_rate_usd`, `window_cost_usd`, `usd_per_request`, `usd_per_1m_output_tokens` (at-load window cost; excludes idle time). |
 
 Token counts come only from the API `usage` field. If any successful request lacks usage, the level's token totals and token rates are `null`.
